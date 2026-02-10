@@ -2,10 +2,22 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "BigBrother",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Personal Memory Guardian",
-  "permissions": ["tabs", "activeTab", "storage", "idle", "alarms", "windows", "sidePanel"],
-  "host_permissions": ["<all_urls>"],
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "storage",
+    "idle",
+    "alarms",
+    "windows",
+    "sidePanel",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -20,5 +32,14 @@
   },
   "action": {
     "default_title": "BigBrother"
+  },
+  "commands": {
+    "startSelectionCapture": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+B",
+        "mac": "Command+B"
+      },
+      "description": "Start page range selection and open BigBrother capture UI"
+    }
   }
 }

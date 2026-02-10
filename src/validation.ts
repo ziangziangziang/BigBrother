@@ -19,7 +19,8 @@ export const captureRequestSchema = z.object({
   url: z.string().url(),
   title: z.string().optional(),
   comment: z.string().optional(),
-  userCrop: cropCoordsSchema.optional()
+  userCrop: cropCoordsSchema.optional(),
+  scrollY: z.number().finite().min(0).optional()
 });
 
 export type CaptureRequest = z.infer<typeof captureRequestSchema>;

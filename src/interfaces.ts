@@ -18,4 +18,7 @@ export interface Scrap {
   gridFsId: string;
   cropCoords: CropCoords;
   tags: string[];
+  captureMeta?: {
+    scrollY?: number;
+  };
 }

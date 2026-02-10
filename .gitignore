@@ -4,3 +4,6 @@ dist/
 .DS_Store
 client/node_modules/
 client/dist/
+mcp/node_modules/
+mcp/dist/
+mcp/dist-test/

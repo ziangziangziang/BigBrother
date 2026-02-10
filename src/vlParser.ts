@@ -5,6 +5,52 @@ export interface ParsedVLResponse {
   summary?: string;
 }
 
+function stripReasoningContent(text: string): string {
+  if (!text) {
+    return '';
+  }
+
+  let cleaned = text;
+
+  // Standard case: model emits a balanced <think>...</think> block.
+  cleaned = cleaned.replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, ' ');
+
+  // Some endpoints emit only a closing tag; everything before it is reasoning.
+  const closingTag = '</think>';
+  const lower = cleaned.toLowerCase();
+  const closingIndex = lower.indexOf(closingTag);
+  if (closingIndex !== -1) {
+    cleaned = cleaned.slice(closingIndex + closingTag.length);
+  }
+
+  // If an opening tag is left without a close, drop trailing reasoning content.
+  const openingIndex = cleaned.toLowerCase().indexOf('<think');
+  if (openingIndex !== -1) {
+    cleaned = cleaned.slice(0, openingIndex);
+  }
+
+  return cleaned.replace(/<\/?think\b[^>]*>/gi, ' ');
+}
+
+function sanitizeSummaryText(text: string): string {
+  if (!text) {
+    return '';
+  }
+
+  let cleaned = stripReasoningContent(text);
+  cleaned = cleaned.replace(/(^|\n)\s*(?:[-*•]+|\d+[.)])\s+/g, '$1');
+  cleaned = cleaned.replace(/(^|\s)(?:[-*•]+|\d+[.)])\s+/g, '$1');
+  cleaned = cleaned.replace(/\b(?:insights?|key\s*points?|analysis|reasoning|notable\s*text|thinking)\s*:\s*/gi, '');
+  cleaned = cleaned.replace(/[|•]+/g, '. ');
+  cleaned = cleaned.replace(/```[\s\S]*?```/g, ' ');
+  cleaned = cleaned.replace(/(^|[.!?]\s+)\s*(let'?s|i('| a)?m going to|first,|step\s*\d+[:.]?|reasoning:|analysis:|thinking:)\b[^.!?]*[.!?]?/gi, '$1');
+  cleaned = cleaned.replace(/\b(got it,?\s*let'?s analyze[^.]*\.?)/gi, ' ');
+  cleaned = cleaned.replace(/\bfirst,\s*[^.?!]*[.?!]/gi, ' ');
+  cleaned = cleaned.replace(/\s*\.\s*\./g, '.');
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  return cleaned;
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -91,14 +137,26 @@ function extractCoordsFromText(text: string): CropCoords | null {
 }
 
 function extractSummary(text: string): string {
-  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const withoutReasoning = stripReasoningContent(text);
+  const lines = withoutReasoning.split('\n').map((line) => line.trim()).filter(Boolean);
   for (const line of lines) {
-    if (line.toLowerCase().includes('summary') || line.toLowerCase().includes('gist')) {
-      return line.replace(/^(Summary|Gist|Key points):?\s*/i, '').trim();
+    const directMatch = line.match(/\b(summary|gist|key points)\s*:\s*(.+)$/i);
+    if (directMatch?.[2]) {
+      return sanitizeSummaryText(directMatch[2].trim());
+    }
+    if (/^(summary|gist|key points)\b/i.test(line)) {
+      const candidate = sanitizeSummaryText(line.replace(/^(Summary|Gist|Key points):?\s*/i, '').trim());
+      if (candidate) {
+        return candidate;
+      }
     }
   }
 
   const meaningful = lines.filter((line) => {
+    const normalized = line.toLowerCase();
+    if (normalized.includes("got it, let's analyze") || normalized.includes('let us analyze')) {
+      return false;
+    }
     if (/^```/.test(line)) {
       return false;
     }
@@ -115,10 +173,17 @@ function extractSummary(text: string): string {
   });
 
   if (meaningful.length > 0) {
-    return meaningful.slice(0, 2).join(' ').substring(0, 240).trim();
+    return sanitizeSummaryText(meaningful.join(' ').trim());
   }
 
-  return text.substring(0, 200).trim();
+  const compact = withoutReasoning.trim();
+  const looksLikeJsonBlob = /^\s*\{[\s\S]*$/.test(compact)
+    && /"cropcoords"|"summary"|"insights"|"notabletext"/i.test(compact);
+  if (looksLikeJsonBlob) {
+    return '';
+  }
+
+  return sanitizeSummaryText(compact);
 }
 
 function readStringArray(values: any): string[] {
@@ -131,29 +196,25 @@ function readStringArray(values: any): string[] {
 }
 
 function buildSummaryFromJson(payload: any): string | null {
-  const summary = typeof payload.summary === 'string' ? payload.summary.trim() : '';
-  const aiSummary = typeof payload.aiSummary === 'string' ? payload.aiSummary.trim() : '';
-  const gist = typeof payload.gist === 'string' ? payload.gist.trim() : '';
-  const insights = readStringArray(payload.insights ?? payload.keyPoints ?? payload.key_points).slice(0, 3);
+  const summary = typeof payload.summary === 'string' ? sanitizeSummaryText(payload.summary.trim()) : '';
+  const aiSummary = typeof payload.aiSummary === 'string' ? sanitizeSummaryText(payload.aiSummary.trim()) : '';
+  const gist = typeof payload.gist === 'string' ? sanitizeSummaryText(payload.gist.trim()) : '';
+  const insights = readStringArray(payload.insights ?? payload.keyPoints ?? payload.key_points);
 
   let notableText = '';
   if (typeof payload.notableText === 'string') {
-    notableText = payload.notableText.trim();
+    notableText = sanitizeSummaryText(payload.notableText.trim());
   } else if (Array.isArray(payload.notableText)) {
-    notableText = readStringArray(payload.notableText).slice(0, 3).join(' | ');
+    notableText = sanitizeSummaryText(readStringArray(payload.notableText).join(' | '));
   }
 
   const baseSummary = summary || aiSummary || gist;
-  const parts: string[] = [];
-
-  if (baseSummary) {
-    parts.push(baseSummary);
+  const parts: string[] = baseSummary ? [baseSummary] : [];
+  if (!baseSummary && insights.length > 0) {
+    parts.push(insights.join(' '));
   }
-  if (insights.length > 0) {
-    parts.push(`Insights: ${insights.join(' | ')}`);
-  }
-  if (notableText) {
-    parts.push(`Text: ${notableText}`);
+  if (!baseSummary && notableText) {
+    parts.push(notableText);
   }
 
   if (parts.length === 0) {
@@ -161,18 +222,51 @@ function buildSummaryFromJson(payload: any): string | null {
   }
 
   if (parts.length === 1) {
-    return parts[0];
+    return sanitizeSummaryText(parts[0]);
   }
 
-  return parts.join(' • ');
+  return sanitizeSummaryText(parts.join(' • '));
+}
+
+function extractJsonStringField(text: string, fieldName: string): string | null {
+  const pattern = new RegExp(`"${fieldName}"\\s*:\\s*"`, 'i');
+  const match = pattern.exec(text);
+  if (!match || match.index === undefined) {
+    return null;
+  }
+
+  let i = match.index + match[0].length;
+  let escaped = false;
+  let output = '';
+  while (i < text.length) {
+    const ch = text[i];
+    if (escaped) {
+      output += ch;
+      escaped = false;
+      i += 1;
+      continue;
+    }
+    if (ch === '\\') {
+      escaped = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      return output;
+    }
+    output += ch;
+    i += 1;
+  }
+
+  // Truncated JSON: return what we recovered so far.
+  return output || null;
 }
 
 export function parseVLResponse(text: string): ParsedVLResponse {
-  const result: ParsedVLResponse = {
-    summary: extractSummary(text)
-  };
+  const sanitizedText = stripReasoningContent(text);
+  const result: ParsedVLResponse = {};
 
-  const jsonPayload = extractJson(text);
+  const jsonPayload = extractJson(sanitizedText);
   if (jsonPayload && typeof jsonPayload === 'object') {
     const jsonSummary = buildSummaryFromJson(jsonPayload);
     if (jsonSummary) {
@@ -184,9 +278,17 @@ export function parseVLResponse(text: string): ParsedVLResponse {
       result.cropCoords = jsonCoords;
       return result;
     }
+  } else {
+    result.summary = extractSummary(sanitizedText);
+    if (!result.summary) {
+      const recoveredSummary = extractJsonStringField(sanitizedText, 'summary');
+      if (recoveredSummary) {
+        result.summary = sanitizeSummaryText(recoveredSummary);
+      }
+    }
   }
 
-  const bracketCoords = extractCoordsFromText(text);
+  const bracketCoords = extractCoordsFromText(sanitizedText);
   if (bracketCoords) {
     result.cropCoords = bracketCoords;
   }

@@ -9,6 +9,7 @@
   <div class="container">
     <h1>My Thoughts</h1>
     <div class="debug-line" id="debugLine">Side panel: checking...</div>
+    <div class="selection-badge hidden" id="selectionStatus"></div>
     <textarea id="userComment" placeholder="What caught your attention?"></textarea>
     <button id="previewCapture" class="secondary">Preview & Crop (optional)</button>
     <div id="previewArea" class="preview hidden">
@@ -17,10 +18,30 @@
         <div id="selectionBox" class="selection-box hidden"></div>
       </div>
       <div class="preview-help">Drag to select a region. Leave empty for auto-crop.</div>
+      <div id="selectionCoords" class="selection-coords hidden"></div>
       <button id="clearSelection" class="secondary" disabled>Clear Selection</button>
     </div>
     <button id="submitComment">Save & Capture</button>
+    <button id="sendToPlayground" class="secondary">Send To Playground</button>
     <div id="status" class="status"></div>
+    <details id="diagnostics" class="diagnostics">
+      <summary>Diagnostics</summary>
+      <div class="diagnostics-body">
+        <section class="diag-section">
+          <h2>Queue</h2>
+          <div id="queueInfo" class="diag-text">Loading queue state...</div>
+        </section>
+        <section class="diag-section">
+          <h2>Prompt Style</h2>
+          <div id="promptStyle" class="diag-text">Loading prompt style...</div>
+        </section>
+        <section class="diag-section">
+          <h2>Rules</h2>
+          <div id="policyStatus" class="diag-text">Loading rules...</div>
+          <div id="rulesList" class="rules-list"></div>
+        </section>
+      </div>
+    </details>
   </div>
   <script src="panel.js"></script>
 </body>

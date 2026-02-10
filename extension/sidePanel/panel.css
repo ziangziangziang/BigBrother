@@ -6,7 +6,7 @@ body {
 }
 
 .container {
-  max-width: 320px;
+  max-width: 360px;
 }
 
 h1 {
@@ -97,6 +97,20 @@ button:disabled {
   margin: 0.5rem 0;
 }
 
+.selection-coords {
+  font-size: 0.72rem;
+  color: #1d4f91;
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 4px;
+  border: 1px solid #d9e7ff;
+  background: rgba(47, 143, 255, 0.09);
+}
+
+.selection-coords.hidden {
+  display: none;
+}
+
 .status {
   margin-top: 0.5rem;
   text-align: center;
@@ -111,10 +125,106 @@ button:disabled {
   margin-bottom: 0.5rem;
 }
 
+.selection-badge {
+  margin-bottom: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #a7c8ff;
+  background: rgba(47, 143, 255, 0.12);
+  color: #1d4f91;
+  font-size: 0.75rem;
+}
+
+.selection-badge.hidden {
+  display: none;
+}
+
 .success {
   color: #27ae60;
 }
 
 .error {
   color: #e74c3c;
+}
+
+.diagnostics {
+  margin-top: 0.75rem;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background-color: #ffffff;
+}
+
+.diagnostics > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #34495e;
+  border-bottom: 1px solid #edf0f2;
+}
+
+.diagnostics[open] > summary {
+  border-bottom-color: #dfe6e9;
+}
+
+.diagnostics-body {
+  padding: 0.65rem 0.75rem 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.diag-section h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #7f8c8d;
+}
+
+.diag-text {
+  font-size: 0.72rem;
+  color: #2c3e50;
+  line-height: 1.4;
+}
+
+.rules-list {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+}
+
+.rule-card {
+  border: 1px solid #e4eaef;
+  border-radius: 6px;
+  background: #fafbfc;
+  padding: 0.5rem;
+}
+
+.rule-card h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #2c3e50;
+}
+
+.rule-decision {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #34495e;
+}
+
+.rule-hints {
+  margin: 0;
+  padding-left: 1rem;
+}
+
+.rule-hints li {
+  font-size: 0.7rem;
+  color: #4c5b66;
+  line-height: 1.35;
+  margin-bottom: 0.2rem;
 }

@@ -64,6 +64,21 @@ export async function downloadFromGridFs(gridFsId: string): Promise<Buffer> {
   });
 }
 
+export async function deleteFromGridFs(gridFsId: string): Promise<boolean> {
+  const bucket = await getBucket();
+  const validObjectId = ObjectId.isValid(gridFsId) ? new ObjectId(gridFsId) : null;
+  const fileFilter = validObjectId
+    ? {$or: [{_id: validObjectId}, {filename: gridFsId}]}
+    : {filename: gridFsId};
+  const file = await bucket.find(fileFilter).limit(1).next();
+  if (!file?._id) {
+    return false;
+  }
+
+  await bucket.delete(file._id);
+  return true;
+}
+
 async function getBucket(): Promise<GridFSBucket> {
   if (_bucket) {
     return _bucket;
